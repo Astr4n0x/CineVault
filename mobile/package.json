@@ -1,6 +1,6 @@
 {
   "name": "mobile",
-  "version": "1.0.0",
+  "version": "2.9.12",
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
@@ -17,6 +17,7 @@
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
+    "expo-updates": "~58.0.25",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",

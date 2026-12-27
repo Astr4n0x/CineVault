@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Bookmark, Check, Clock, Play, Sparkles, Star, Tv, User, Youtube } from "lucide-react";
 import { getAnimeDetail, type AnimeAudioType } from "@/lib/anime.functions";
 import { useWatchlist } from "@/lib/watchlist";
@@ -12,12 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 export const Route = createFileRoute("/anime/$id")({
   head: () => ({
     meta: [
-      { title: "Anime Details — CineVault" },
+      { title: "Anime Details - CineVault" },
       {
         name: "description",
         content: "Synopsis, score, episodes, genres and voice cast for this anime.",
       },
-      { property: "og:title", content: "Anime Details — CineVault" },
+      { property: "og:title", content: "Anime Details - CineVault" },
       { property: "og:description", content: "Synopsis, score, episodes, genres and voice cast." },
     ],
   }),
@@ -26,6 +26,10 @@ export const Route = createFileRoute("/anime/$id")({
 
 function AnimeDetailPage() {
   const { id } = Route.useParams();
+  return <AnimeDetailPageContent id={id} />;
+}
+
+export function AnimeDetailPageContent({ id }: { id: string }) {
   const navigate = useNavigate();
   const fetchDetail = useServerFn(getAnimeDetail);
   const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
@@ -35,6 +39,12 @@ function AnimeDetailPage() {
   });
 
   const [audio, setAudio] = useState<AnimeAudioType>("sub");
+
+  useEffect(() => {
+    if (data?.title) {
+      document.title = `${data.title} - CineVault`;
+    }
+  }, [data?.title]);
 
   if (isPending) return <Skeleton className="h-[72vh] w-full rounded-none" />;
   if (isError || !data) {
@@ -137,7 +147,7 @@ function AnimeDetailPage() {
               size="lg"
               className="h-12 gap-2.5 rounded-full bg-primary px-7 text-sm font-bold text-primary-foreground shadow-[0_10px_30px_-8px_oklch(0.82_0.16_80/0.55)] transition-transform hover:scale-[1.02] hover:bg-primary/90"
             >
-              <Link to="/anime/watch/$id" params={{ id }} search={{ ep: 1, audio }}>
+              <Link to="/anime/watch/$id" params={{ id }} search={{ ep: 1, audio, ani: undefined }}>
                 <Play className="size-4 fill-current" />
                 Watch Now
               </Link>

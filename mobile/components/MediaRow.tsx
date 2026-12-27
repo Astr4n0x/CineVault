@@ -1,6 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { FlatList, StyleSheet, Text, View } from "react-native";
+import { useRouter, type Href } from "expo-router";
+import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { Colors } from "@/lib/theme";
 import { fetchList, type MediaType } from "@/lib/tmdb";
 import { PosterCard } from "./PosterCard";
@@ -22,9 +23,30 @@ export function MediaRow({ title, mediaType, path, genreId }: MediaRowProps) {
 
   const items = data?.items ?? [];
 
+  const handleExploreAll = () => {
+    if (path.includes("popular")) {
+      router.push({ pathname: "/popular", params: { type: mediaType } } as unknown as Href);
+    } else if (path.includes("top_rated")) {
+      router.push({ pathname: "/top-rated", params: { type: mediaType } } as unknown as Href);
+    } else if (path.includes("trending")) {
+      router.push({ pathname: "/trending", params: { type: mediaType } } as unknown as Href);
+    } else {
+      router.push({
+        pathname: mediaType === "tv" ? "/(tabs)/series" : "/(tabs)/movies",
+        params: genreId ? { genre: String(genreId) } : undefined,
+      });
+    }
+  };
+
   return (
     <View style={styles.section}>
-      <Text style={styles.heading}>{title}</Text>
+      <View style={styles.headerRow}>
+        <Text style={styles.heading}>{title}</Text>
+        <Pressable onPress={handleExploreAll} style={styles.exploreBtn}>
+          <Text style={styles.exploreText}>Explore all</Text>
+          <Ionicons name="chevron-forward" size={14} color={Colors.primary} />
+        </Pressable>
+      </View>
       {isPending ? (
         <View style={styles.skeletonRow}>
           {[0, 1, 2, 3].map((idx) => (
@@ -62,13 +84,28 @@ const styles = StyleSheet.create({
   section: {
     marginTop: 22,
   },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 16,
+    marginBottom: 12,
+  },
   heading: {
     color: Colors.text,
     fontSize: 18,
     fontWeight: "700",
-    paddingHorizontal: 16,
-    marginBottom: 12,
     letterSpacing: -0.2,
+  },
+  exploreBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+  },
+  exploreText: {
+    color: Colors.primary,
+    fontSize: 12,
+    fontWeight: "700",
   },
   listContent: {
     paddingHorizontal: 16,

@@ -12,9 +12,9 @@ export const Route = createFileRoute("/search")({
   }),
   head: () => ({
     meta: [
-      { title: "Search Movies & Series — CineVault" },
+      { title: "Search Movies & Series - CineVault" },
       { name: "description", content: "Search across thousands of movies and TV series by title." },
-      { property: "og:title", content: "Search Movies & Series — CineVault" },
+      { property: "og:title", content: "Search Movies & Series - CineVault" },
       {
         property: "og:description",
         content: "Search across thousands of movies and TV series by title.",
@@ -26,6 +26,10 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const { q } = Route.useSearch();
+  return <SearchPageContent q={q} />;
+}
+
+export function SearchPageContent({ q }: { q: string }) {
   const fetchList = useServerFn(getList);
   const { data, isPending } = useQuery({
     queryKey: ["search", q],

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmbedPlayer } from "@/components/EmbedPlayer";
 import { fetchAnimeDetail, fetchAnimeStream, type AnimeAudioType } from "@/lib/anime";
+import { withAutoplayParam } from "@/lib/servers";
 import { Colors } from "@/lib/theme";
 import { useWatchHistory } from "@/lib/watch-history";
 
@@ -73,7 +74,7 @@ export default function AnimeWatchScreen() {
         </View>
       ) : activeServer ? (
         <EmbedPlayer
-          embedUrl={activeServer.embedUrl}
+          embedUrl={withAutoplayParam(activeServer.embedUrl)}
           blockRedirects={blockRedirects}
           onToggleBlockRedirects={() => setBlockRedirects((v) => !v)}
         />

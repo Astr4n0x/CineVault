@@ -1,9 +1,12 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { useRouter, type Href } from "expo-router";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { MediaRow } from "@/components/MediaRow";
 import { Colors } from "@/lib/theme";
 
 export default function HomeScreen() {
+  const router = useRouter();
   return (
     <ScrollView
       style={styles.container}
@@ -17,6 +20,21 @@ export default function HomeScreen() {
       </View>
 
       <HeroCarousel />
+
+      <View style={styles.quickNavRow}>
+        <Pressable style={styles.quickNavChip} onPress={() => router.push("/popular" as Href)}>
+          <Ionicons name="flame" size={14} color={Colors.primary} />
+          <Text style={styles.quickNavText}>Popular</Text>
+        </Pressable>
+        <Pressable style={styles.quickNavChip} onPress={() => router.push("/top-rated" as Href)}>
+          <Ionicons name="trophy" size={14} color={Colors.primary} />
+          <Text style={styles.quickNavText}>Top Rated</Text>
+        </Pressable>
+        <Pressable style={styles.quickNavChip} onPress={() => router.push("/trending" as Href)}>
+          <Ionicons name="trending-up" size={14} color={Colors.primary} />
+          <Text style={styles.quickNavText}>Trending</Text>
+        </Pressable>
+      </View>
 
       <MediaRow title="Popular Movies" mediaType="movie" path="/movie/popular" />
       <MediaRow title="Popular Series" mediaType="tv" path="/tv/popular" />
@@ -62,5 +80,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: 1.5,
+  },
+  quickNavRow: {
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 10,
+    paddingHorizontal: 16,
+    marginTop: 16,
+  },
+  quickNavChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.card,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  quickNavText: {
+    color: Colors.text,
+    fontSize: 12,
+    fontWeight: "700",
   },
 });

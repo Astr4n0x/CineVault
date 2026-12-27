@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, type Href } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
@@ -53,7 +53,11 @@ export default function AccountScreen() {
     try {
       if (mode === "signin") {
         const res = await signInWithEmail(email.trim(), password);
-        if (res.error) setError(res.error);
+        if (res.error) {
+          setError(res.error);
+        } else {
+          router.replace("/auth/success" as Href);
+        }
       } else {
         const res = await signUpWithEmail(email.trim(), password, fullName.trim() || undefined);
         if (res.error) {
@@ -61,7 +65,7 @@ export default function AccountScreen() {
         } else if (res.needsEmailVerification) {
           setNotice("Account created! Check your email to confirm your address before signing in.");
         } else {
-          setNotice("Account created and signed in!");
+          router.replace("/auth/success" as Href);
         }
       }
     } finally {
@@ -74,7 +78,11 @@ export default function AccountScreen() {
     setSubmitting(true);
     try {
       const res = await signInWithGoogle();
-      if (res.error) setError(res.error);
+      if (res.error) {
+        setError(res.error);
+      } else if (!res.cancelled) {
+        router.replace("/auth/success" as Href);
+      }
     } finally {
       setSubmitting(false);
     }

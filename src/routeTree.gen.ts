@@ -12,8 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccountRouteImport } from './routes/account'
 import { Route as MoviesRouteImport } from './routes/movies'
+import { Route as PopularRouteImport } from './routes/popular'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SeriesRouteImport } from './routes/series'
+import { Route as TopRatedRouteImport } from './routes/top-rated'
+import { Route as TrendingRouteImport } from './routes/trending'
 import { Route as TvRouteImport } from './routes/tv'
 import { Route as AnimeIndexRouteImport } from './routes/anime/index'
 import { Route as AnimeIdRouteImport } from './routes/anime/$id'
@@ -47,6 +50,11 @@ const MoviesRoute = MoviesRouteImport.update({
   path: '/movies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PopularRoute = PopularRouteImport.update({
+  id: '/popular',
+  path: '/popular',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
@@ -55,6 +63,16 @@ const SearchRoute = SearchRouteImport.update({
 const SeriesRoute = SeriesRouteImport.update({
   id: '/series',
   path: '/series',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TopRatedRoute = TopRatedRouteImport.update({
+  id: '/top-rated',
+  path: '/top-rated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TrendingRoute = TrendingRouteImport.update({
+  id: '/trending',
+  path: '/trending',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TvRoute = TvRouteImport.update({
@@ -147,8 +165,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/movies': typeof MoviesRoute
+  '/popular': typeof PopularRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/top-rated': typeof TopRatedRoute
+  '/trending': typeof TrendingRoute
   '/tv': typeof TvRouteWithChildren
   '/anime/$id': typeof AnimeIdRoute
   '/anime/browse': typeof AnimeBrowseRoute
@@ -171,8 +192,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/movies': typeof MoviesRoute
+  '/popular': typeof PopularRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/top-rated': typeof TopRatedRoute
+  '/trending': typeof TrendingRoute
   '/anime/$id': typeof AnimeIdRoute
   '/anime/browse': typeof AnimeBrowseRoute
   '/tv/account': typeof TvAccountRoute
@@ -195,8 +219,11 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/account': typeof AccountRoute
   '/movies': typeof MoviesRoute
+  '/popular': typeof PopularRoute
   '/search': typeof SearchRoute
   '/series': typeof SeriesRoute
+  '/top-rated': typeof TopRatedRoute
+  '/trending': typeof TrendingRoute
   '/tv': typeof TvRouteWithChildren
   '/anime/$id': typeof AnimeIdRoute
   '/anime/browse': typeof AnimeBrowseRoute
@@ -221,8 +248,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/movies'
+    | '/popular'
     | '/search'
     | '/series'
+    | '/top-rated'
+    | '/trending'
     | '/tv'
     | '/anime/$id'
     | '/anime/browse'
@@ -245,8 +275,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/movies'
+    | '/popular'
     | '/search'
     | '/series'
+    | '/top-rated'
+    | '/trending'
     | '/anime/$id'
     | '/anime/browse'
     | '/tv/account'
@@ -268,8 +301,11 @@ export interface FileRouteTypes {
     | '/'
     | '/account'
     | '/movies'
+    | '/popular'
     | '/search'
     | '/series'
+    | '/top-rated'
+    | '/trending'
     | '/tv'
     | '/anime/$id'
     | '/anime/browse'
@@ -293,8 +329,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccountRoute: typeof AccountRoute
   MoviesRoute: typeof MoviesRoute
+  PopularRoute: typeof PopularRoute
   SearchRoute: typeof SearchRoute
   SeriesRoute: typeof SeriesRoute
+  TopRatedRoute: typeof TopRatedRoute
+  TrendingRoute: typeof TrendingRoute
   TvRoute: typeof TvRouteWithChildren
   AnimeIdRoute: typeof AnimeIdRoute
   AnimeBrowseRoute: typeof AnimeBrowseRoute
@@ -327,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MoviesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/popular': {
+      id: '/popular'
+      path: '/popular'
+      fullPath: '/popular'
+      preLoaderRoute: typeof PopularRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
@@ -339,6 +385,20 @@ declare module '@tanstack/react-router' {
       path: '/series'
       fullPath: '/series'
       preLoaderRoute: typeof SeriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/top-rated': {
+      id: '/top-rated'
+      path: '/top-rated'
+      fullPath: '/top-rated'
+      preLoaderRoute: typeof TopRatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/trending': {
+      id: '/trending'
+      path: '/trending'
+      fullPath: '/trending'
+      preLoaderRoute: typeof TrendingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tv': {
@@ -495,8 +555,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccountRoute: AccountRoute,
   MoviesRoute: MoviesRoute,
+  PopularRoute: PopularRoute,
   SearchRoute: SearchRoute,
   SeriesRoute: SeriesRoute,
+  TopRatedRoute: TopRatedRoute,
+  TrendingRoute: TrendingRoute,
   TvRoute: TvRouteWithChildren,
   AnimeIdRoute: AnimeIdRoute,
   AnimeBrowseRoute: AnimeBrowseRoute,

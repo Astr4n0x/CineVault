@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight, Search, Sparkles, X } from "lucide-react";
@@ -22,12 +22,12 @@ export const Route = createFileRoute("/anime/browse")({
   },
   head: () => ({
     meta: [
-      { title: "Browse Anime by Genre — CineVault" },
+      { title: "Browse Anime by Genre - CineVault" },
       {
         name: "description",
         content: "Explore anime series and films across every genre, or search by title.",
       },
-      { property: "og:title", content: "Browse Anime by Genre — CineVault" },
+      { property: "og:title", content: "Browse Anime by Genre - CineVault" },
       {
         property: "og:description",
         content: "Explore anime series and films across every genre with ratings and details.",
@@ -38,8 +38,17 @@ export const Route = createFileRoute("/anime/browse")({
 });
 
 function AnimeBrowsePage() {
-  const { genre, q } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
+  return <AnimeBrowsePageContent search={search} />;
+}
+
+export function AnimeBrowsePageContent({
+  search,
+}: {
+  search: { genre?: string | undefined; q?: string | undefined };
+}) {
+  const { genre, q } = search;
+  const navigate = useNavigate();
 
   const fetchGenres = useServerFn(getAnimeGenres);
   const fetchList = useServerFn(getAnimeList);
@@ -76,6 +85,7 @@ function AnimeBrowsePage() {
   const pickGenre = (nextGenre?: string) => {
     setPage(1);
     void navigate({
+      to: "/anime/browse",
       search: { genre: nextGenre, q },
       replace: true,
     });
@@ -85,6 +95,7 @@ function AnimeBrowsePage() {
     const trimmed = nextQ.trim();
     setPage(1);
     void navigate({
+      to: "/anime/browse",
       search: { genre, q: trimmed || undefined },
       replace: true,
     });

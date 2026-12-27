@@ -1,11 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmbedPlayer } from "@/components/EmbedPlayer";
+import { PosterCard } from "@/components/PosterCard";
 import {
   DEFAULT_SERVER_ID,
   EMBED_SERVERS,
@@ -13,10 +14,16 @@ import {
   buildDownloadUrl,
   getEmbedServer,
   isValidServerId,
+  withAutoplayParam,
   type MediaKind,
 } from "@/lib/servers";
 import { Colors } from "@/lib/theme";
-import { fetchDetail, fetchTvSeasons } from "@/lib/tmdb";
+import {
+  fetchDetail,
+  fetchRecommendations,
+  fetchTvSeasonEpisodes,
+  fetchTvSeasons,
+} from "@/lib/tmdb";
 import { useWatchHistory } from "@/lib/watch-history";
 
 export default function WatchScreen() {
@@ -27,6 +34,7 @@ export default function WatchScreen() {
     episode?: string;
   }>();
 
+  const router = useRouter();
   const normalizedType: MediaKind = mediaType === "tv" ? "tv" : "movie";
   const isTV = normalizedType === "tv";
   const numericId = Number(id);
@@ -58,6 +66,18 @@ export default function WatchScreen() {
     enabled: isTV && Number.isFinite(numericId),
   });
 
+  const { data: seasonEpisodes = [] } = useQuery({
+    queryKey: ["tmdb-season-episodes", numericId, season],
+    queryFn: () => fetchTvSeasonEpisodes(numericId, season),
+    enabled: isTV && Number.isFinite(numericId),
+  });
+
+  const { data: recommendations = [] } = useQuery({
+    queryKey: ["tmdb-recommendations", normalizedType, numericId],
+    queryFn: () => fetchRecommendations(normalizedType, numericId),
+    enabled: Number.isFinite(numericId),
+  });
+
   useEffect(() => {
     if (!detail) return;
     void recordWatch({
@@ -77,12 +97,14 @@ export default function WatchScreen() {
   const currentServer = useMemo(() => getEmbedServer(serverId), [serverId]);
   const embedUrl = useMemo(
     () =>
-      currentServer.buildUrl({
-        mediaType: normalizedType,
-        id: String(numericId),
-        season,
-        episode,
-      }),
+      withAutoplayParam(
+        currentServer.buildUrl({
+          mediaType: normalizedType,
+          id: String(numericId),
+          season,
+          episode,
+        }),
+      ),
     [currentServer, episode, normalizedType, numericId, season],
   );
 
@@ -193,21 +215,100 @@ export default function WatchScreen() {
             </ScrollView>
 
             <Text style={styles.sectionLabel}>Episodes</Text>
-            <View style={styles.epGrid}>
-              {Array.from({ length: episodeCount }, (_, i) => i + 1).map((epNum) => {
-                const active = epNum === episode;
+            <ScrollView
+              nestedScrollEnabled
+              showsVerticalScrollIndicator
+              style={styles.epScrollBox}
+              contentContainerStyle={styles.epList}
+            >
+              {(seasonEpisodes.length > 0
+                ? seasonEpisodes
+                : Array.from({ length: episodeCount }, (_, i) => ({
+                    number: i + 1,
+                    name: `Episode ${i + 1}`,
+                    overview: "",
+                    rating: 0,
+                    airDate: null,
+                    runtime: null,
+                    still: null,
+                  }))
+              ).map((ep) => {
+                const active = ep.number === episode;
+                const formattedDate = ep.airDate
+                  ? new Date(`${ep.airDate}T00:00:00`).toLocaleDateString("en-US")
+                  : null;
                 return (
                   <Pressable
-                    key={epNum}
-                    onPress={() => setEpisode(epNum)}
-                    style={[styles.epBtn, active && styles.epBtnActive]}
+                    key={ep.number}
+                    onPress={() => setEpisode(ep.number)}
+                    style={[styles.epCard, active && styles.epCardActive]}
                   >
-                    <Text style={[styles.epText, active && styles.epTextActive]}>{epNum}</Text>
+                    <View style={styles.epThumbWrap}>
+                      {ep.still ? (
+                        <Image source={{ uri: ep.still }} style={styles.epThumb} resizeMode="cover" />
+                      ) : (
+                        <View style={styles.epThumbFallback}>
+                          <Text style={styles.epThumbFallbackText}>E{ep.number}</Text>
+                        </View>
+                      )}
+                      {ep.runtime ? (
+                        <View style={styles.runtimeBadge}>
+                          <Text style={styles.runtimeText}>{ep.runtime}m</Text>
+                        </View>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.epMeta}>
+                      <Text style={styles.epCardTitle} numberOfLines={1}>
+                        {ep.number}. {ep.name}
+                      </Text>
+                      <View style={styles.epSubRow}>
+                        {ep.rating > 0 && (
+                          <View style={styles.ratingBadge}>
+                            <Text style={styles.ratingText}>{ep.rating.toFixed(1)}</Text>
+                          </View>
+                        )}
+                        {formattedDate ? (
+                          <Text style={styles.airDateText}>{formattedDate}</Text>
+                        ) : null}
+                      </View>
+                      {ep.overview ? (
+                        <Text style={styles.epOverview} numberOfLines={2}>
+                          {ep.overview}
+                        </Text>
+                      ) : null}
+                    </View>
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           </>
+        )}
+
+        {recommendations.length > 0 && (
+          <View style={styles.recSection}>
+            <Text style={styles.recHeading}>You might also like</Text>
+            <FlatList
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              data={recommendations}
+              keyExtractor={(item) => `${item.mediaType}-${item.id}`}
+              renderItem={({ item }) => (
+                <PosterCard
+                  title={item.title}
+                  poster={item.poster}
+                  rating={item.rating}
+                  year={item.year}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/watch/[mediaType]/[id]",
+                      params: { mediaType: item.mediaType, id: String(item.id) },
+                    })
+                  }
+                />
+              )}
+            />
+          </View>
         )}
       </View>
     </ScrollView>
@@ -313,32 +414,110 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
-  epGrid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-  },
-  epBtn: {
-    width: 48,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: Colors.card,
+  epScrollBox: {
+    maxHeight: 420,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: Colors.border,
+    backgroundColor: Colors.card,
+  },
+  epList: {
+    padding: 8,
+    gap: 10,
+  },
+  epCard: {
+    flexDirection: "row",
+    gap: 12,
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.background,
+  },
+  epCardActive: {
+    borderColor: Colors.primary,
+    backgroundColor: "rgba(245, 197, 24, 0.08)",
+  },
+  epThumbWrap: {
+    width: 112,
+    height: 64,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: Colors.elevated,
+    position: "relative",
+  },
+  epThumb: {
+    width: "100%",
+    height: "100%",
+  },
+  epThumbFallback: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
   },
-  epBtnActive: {
-    backgroundColor: Colors.primary,
-    borderColor: Colors.primary,
-  },
-  epText: {
-    color: Colors.text,
-    fontSize: 13,
+  epThumbFallbackText: {
+    color: Colors.muted,
+    fontSize: 12,
     fontWeight: "700",
   },
-  epTextActive: {
-    color: Colors.primaryForeground,
+  runtimeBadge: {
+    position: "absolute",
+    right: 4,
+    bottom: 4,
+    backgroundColor: "rgba(0,0,0,0.8)",
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 4,
+  },
+  runtimeText: {
+    color: "#fff",
+    fontSize: 10,
+    fontWeight: "700",
+  },
+  epMeta: {
+    flex: 1,
+    gap: 3,
+  },
+  epCardTitle: {
+    color: Colors.text,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  epSubRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  ratingBadge: {
+    backgroundColor: "#8b5cf6",
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  ratingText: {
+    color: "#fff",
+    fontSize: 11,
     fontWeight: "800",
+  },
+  airDateText: {
+    color: Colors.muted,
+    fontSize: 11,
+  },
+  epOverview: {
+    color: Colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  recSection: {
+    marginTop: 26,
+    paddingTop: 18,
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  recHeading: {
+    color: Colors.text,
+    fontSize: 18,
+    fontWeight: "800",
+    marginBottom: 12,
   },
 });

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Colors } from "@/lib/theme";
 import { fetchGenres, fetchList, type MediaType } from "@/lib/tmdb";
+import { PaginationBar } from "./PaginationBar";
 import { PosterCard } from "./PosterCard";
 
 const { width: SCREEN_WIDTH } = Dimensions.get("window");
@@ -22,12 +23,23 @@ const CARD_WIDTH = Math.floor((SCREEN_WIDTH - 16 * 2 - 12 * 2) / 3);
 interface CatalogBrowseScreenProps {
   title: string;
   mediaType: MediaType;
+  initialGenreId?: number;
 }
 
-export function CatalogBrowseScreen({ title, mediaType }: CatalogBrowseScreenProps) {
+export function CatalogBrowseScreen({
+  title,
+  mediaType,
+  initialGenreId,
+}: CatalogBrowseScreenProps) {
   const router = useRouter();
-  const [selectedGenre, setSelectedGenre] = useState<number | undefined>(undefined);
+  const listRef = useRef<FlatList>(null);
+  const [selectedGenre, setSelectedGenre] = useState<number | undefined>(initialGenreId);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setSelectedGenre(initialGenreId);
+    setPage(1);
+  }, [initialGenreId, mediaType]);
 
   const { data: genres = [] } = useQuery({
     queryKey: ["tmdb-genres", mediaType],
@@ -39,9 +51,14 @@ export function CatalogBrowseScreen({ title, mediaType }: CatalogBrowseScreenPro
 
   const { data, isPending } = useQuery({
     queryKey: ["tmdb-catalog", mediaType, selectedGenre, page],
-    queryFn: () => fetchList({ mediaType, path, genreId: selectedGenre, page }),
+    queryFn: () => fetchList({ mediaType, path, genreId: selectedGenre, page, pagesPerBatch: 3 }),
     staleTime: 1000 * 60 * 5,
   });
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
 
   const items = data?.items ?? [];
   const totalPages = data?.totalPages ?? 1;
@@ -90,6 +107,7 @@ export function CatalogBrowseScreen({ title, mediaType }: CatalogBrowseScreenPro
         </View>
       ) : (
         <FlatList
+          ref={listRef}
           data={items}
           numColumns={3}
           keyExtractor={(item) => `${item.mediaType}-${item.id}`}
@@ -113,25 +131,7 @@ export function CatalogBrowseScreen({ title, mediaType }: CatalogBrowseScreenPro
             </View>
           )}
           ListFooterComponent={
-            <View style={styles.pagination}>
-              <Pressable
-                disabled={page <= 1}
-                onPress={() => setPage((p) => Math.max(1, p - 1))}
-                style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-              >
-                <Text style={styles.pageBtnText}>Prev</Text>
-              </Pressable>
-              <Text style={styles.pageLabel}>
-                Page {page} / {totalPages}
-              </Text>
-              <Pressable
-                disabled={page >= totalPages}
-                onPress={() => setPage((p) => p + 1)}
-                style={[styles.pageBtn, page >= totalPages && styles.pageBtnDisabled]}
-              >
-                <Text style={styles.pageBtnText}>Next</Text>
-              </Pressable>
-            </View>
+            <PaginationBar page={page} totalPages={totalPages} onPageChange={handlePageChange} />
           }
         />
       )}

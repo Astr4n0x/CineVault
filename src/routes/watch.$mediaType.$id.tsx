@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   ChevronDown,
@@ -20,7 +20,13 @@ import {
   Star,
   User,
 } from "lucide-react";
-import { getDetail, getTvSeasons } from "@/lib/tmdb.functions";
+import {
+  getDetail,
+  getRecommendations,
+  getTvSeasonEpisodes,
+  getTvSeasons,
+} from "@/lib/tmdb.functions";
+import { MediaCard } from "@/components/MediaCard";
 import {
   DEFAULT_SERVER_ID,
   EMBED_SERVERS,
@@ -28,6 +34,7 @@ import {
   buildDownloadUrl,
   getEmbedServer,
   isValidServerId,
+  withAutoplayParam,
   type MediaKind,
 } from "@/lib/servers";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -57,7 +64,7 @@ export const Route = createFileRoute("/watch/$mediaType/$id")({
   },
   head: () => ({
     meta: [
-      { title: "Watch — CineVault" },
+      { title: "Watch - CineVault" },
       { name: "description", content: "Stream this title for free via CineVault." },
     ],
   }),
@@ -66,17 +73,48 @@ export const Route = createFileRoute("/watch/$mediaType/$id")({
 
 function PlayerPage() {
   const { mediaType, id } = Route.useParams();
-  const { server: searchServer, season: searchSeason, episode: searchEpisode } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
+  return <PlayerPageContent mediaType={mediaType} id={id} search={search} />;
+}
+
+export function PlayerPageContent({
+  mediaType,
+  id,
+  search,
+}: {
+  mediaType: string;
+  id: string;
+  search: {
+    server?: string | undefined;
+    season?: number | undefined;
+    episode?: number | undefined;
+  };
+}) {
+  const { server: searchServer, season: searchSeason, episode: searchEpisode } = search;
+  const navigate = useNavigate();
   const normalizedMediaType: MediaKind = mediaType === "tv" ? "tv" : "movie";
   const isTV = normalizedMediaType === "tv";
 
   const fetchDetail = useServerFn(getDetail);
   const fetchSeasons = useServerFn(getTvSeasons);
+  const fetchSeasonEpisodes = useServerFn(getTvSeasonEpisodes);
+  const fetchRecommendations = useServerFn(getRecommendations);
 
   const { data: detail, isPending: detailPending } = useQuery({
     queryKey: ["detail", mediaType, id],
     queryFn: () => fetchDetail({ data: { mediaType: normalizedMediaType, id: Number(id) } }),
+  });
+
+  useEffect(() => {
+    if (detail?.title) {
+      document.title = `Watch ${detail.title} - CineVault`;
+    }
+  }, [detail?.title]);
+
+  const { data: recommendations, isPending: recommendationsPending } = useQuery({
+    queryKey: ["recommendations", normalizedMediaType, id],
+    queryFn: () =>
+      fetchRecommendations({ data: { mediaType: normalizedMediaType, id: Number(id) } }),
   });
 
   const { data: seasons } = useQuery({
@@ -88,11 +126,24 @@ function PlayerPage() {
   const [serverId, setServerId] = useState<string>(searchServer ?? DEFAULT_SERVER_ID);
   const [season, setSeason] = useState(searchSeason ?? 1);
   const [episode, setEpisode] = useState(searchEpisode ?? 1);
+
+  const { data: seasonEpisodes, isPending: episodesPending } = useQuery({
+    queryKey: ["season-episodes", id, season],
+    queryFn: () => fetchSeasonEpisodes({ data: { id: Number(id), season } }),
+    enabled: isTV,
+  });
   const { recordWatch } = useWatchHistory();
   const [reloadKey, setReloadKey] = useState(0);
   const [isFrameLoading, setIsFrameLoading] = useState(true);
   const [isTheater, setIsTheater] = useState(false);
   const [blockRedirects, setBlockRedirects] = useState(true);
+  const recommendationsScrollerRef = useRef<HTMLDivElement>(null);
+
+  const scrollRecommendations = (direction: -1 | 1) => {
+    const el = recommendationsScrollerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * Math.max(320, el.clientWidth * 0.75), behavior: "smooth" });
+  };
 
   const {
     playerWrapperRef,
@@ -128,11 +179,17 @@ function PlayerPage() {
         // Ignore storage access errors.
       }
       void navigate({
-        search: { server: nextId },
+        to: "/watch/$mediaType/$id",
+        params: { mediaType, id },
+        search: {
+          server: nextId,
+          season: isTV ? season : undefined,
+          episode: isTV ? episode : undefined,
+        },
         replace: true,
       });
     },
-    [navigate],
+    [navigate, mediaType, id, isTV, season, episode],
   );
 
   const currentSeason = useMemo(() => seasons?.find((s) => s.number === season), [seasons, season]);
@@ -146,12 +203,14 @@ function PlayerPage() {
   const activeServer = useMemo(() => getEmbedServer(serverId), [serverId]);
   const embedUrl = useMemo(
     () =>
-      activeServer.buildUrl({
-        mediaType: normalizedMediaType,
-        id,
-        season,
-        episode,
-      }),
+      withAutoplayParam(
+        activeServer.buildUrl({
+          mediaType: normalizedMediaType,
+          id,
+          season,
+          episode,
+        }),
+      ),
     [activeServer, normalizedMediaType, id, season, episode],
   );
 
@@ -301,25 +360,7 @@ function PlayerPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Server className="size-4 text-primary" />
-                <label htmlFor="server-select" className="text-sm font-semibold">
-                  Server
-                </label>
-                <div className="relative">
-                  <select
-                    id="server-select"
-                    aria-label="Select streaming server"
-                    value={activeServer.id}
-                    onChange={(e) => handleSelectServer(e.target.value)}
-                    className="appearance-none rounded-lg border border-white/10 bg-background/80 py-1.5 pl-3 pr-8 text-xs font-medium text-foreground transition-colors focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                  >
-                    {EMBED_SERVERS.map((server, idx) => (
-                      <option key={server.id} value={server.id}>
-                        Server {idx + 1}: {server.name} ({server.host})
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+                <span className="text-sm font-semibold">Servers</span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -566,52 +607,87 @@ function PlayerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label
-                    className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
-                    htmlFor="episode-select"
-                  >
-                    Episode
-                  </label>
-                  <div className="relative">
-                    <select
-                      id="episode-select"
-                      className="w-full appearance-none rounded-lg border border-input bg-background px-4 py-2.5 text-sm font-medium transition-colors focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none"
-                      value={episode}
-                      onChange={(e) => setEpisode(Number(e.target.value))}
-                    >
-                      {episodes.map((ep) => (
-                        <option key={ep} value={ep}>
-                          Episode {ep}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Quick Pick
+                    Episodes
                   </span>
-                  <div className="grid max-h-64 grid-cols-5 gap-2 overflow-y-auto pr-1">
-                    {episodes.map((ep) => {
-                      const active = ep === episode;
-                      return (
-                        <button
-                          key={ep}
-                          type="button"
-                          onClick={() => setEpisode(ep)}
-                          className={cn(
-                            "rounded-lg border py-2 text-xs font-semibold transition-colors cursor-pointer",
-                            active
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-background/60 text-muted-foreground hover:border-primary/50 hover:text-foreground",
-                          )}
-                        >
-                          {ep}
-                        </button>
-                      );
-                    })}
+                  <div className="max-h-[520px] space-y-2.5 overflow-y-auto overscroll-contain pr-1">
+                    {episodesPending
+                      ? Array.from({ length: 5 }).map((_, i) => (
+                          <Skeleton key={i} className="h-24 w-full rounded-lg" />
+                        ))
+                      : (seasonEpisodes && seasonEpisodes.length > 0
+                          ? seasonEpisodes
+                          : episodes.map((ep) => ({
+                              number: ep,
+                              name: `Episode ${ep}`,
+                              overview: "",
+                              rating: 0,
+                              airDate: null,
+                              runtime: null,
+                              still: null,
+                            }))
+                        ).map((ep) => {
+                          const active = ep.number === episode;
+                          const formattedDate = ep.airDate
+                            ? new Date(`${ep.airDate}T00:00:00`).toLocaleDateString("en-US")
+                            : null;
+                          return (
+                            <button
+                              key={ep.number}
+                              type="button"
+                              onClick={() => setEpisode(ep.number)}
+                              className={cn(
+                                "flex w-full cursor-pointer gap-3 rounded-lg border p-2.5 text-left transition-colors",
+                                active
+                                  ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                                  : "border-border bg-background/50 hover:border-primary/40 hover:bg-background/80",
+                              )}
+                            >
+                              <div className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-muted sm:w-32">
+                                {ep.still ? (
+                                  <img
+                                    src={ep.still}
+                                    alt={ep.name}
+                                    loading="lazy"
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <div className="flex h-full w-full items-center justify-center text-xs font-semibold text-muted-foreground">
+                                    E{ep.number}
+                                  </div>
+                                )}
+                                {ep.runtime ? (
+                                  <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                                    {ep.runtime}m
+                                  </span>
+                                ) : null}
+                              </div>
+
+                              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <span className="line-clamp-1 text-sm font-semibold text-foreground">
+                                  {ep.number}. {ep.name}
+                                </span>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {ep.rating > 0 && (
+                                    <span className="inline-flex items-center rounded-full bg-violet-500 px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                                      {ep.rating.toFixed(1)}
+                                    </span>
+                                  )}
+                                  {formattedDate && (
+                                    <span className="text-[11px] text-muted-foreground tabular-nums">
+                                      {formattedDate}
+                                    </span>
+                                  )}
+                                </div>
+                                {ep.overview && (
+                                  <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                                    {ep.overview}
+                                  </p>
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
                   </div>
                 </div>
               </div>
@@ -650,6 +726,51 @@ function PlayerPage() {
           )}
         </div>
       </div>
+
+      {/* You might also like */}
+      {(recommendationsPending || (recommendations && recommendations.length > 0)) && (
+        <section className="group/row relative mt-12 border-t border-white/[0.06] pt-8">
+          <div className="mb-5 flex items-center gap-3">
+            <span className="h-5 w-1 rounded-full bg-primary" />
+            <h2 className="text-2xl tracking-wide md:text-3xl">You might also like</h2>
+          </div>
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => scrollRecommendations(-1)}
+              aria-label="Scroll You might also like left"
+              className="absolute left-2 top-[38%] z-10 hidden size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/75 text-white opacity-0 shadow-xl backdrop-blur-md transition-all hover:border-primary/60 hover:bg-black group-hover/row:opacity-100 md:flex"
+            >
+              <ChevronLeft className="size-5" />
+            </button>
+
+            <div
+              ref={recommendationsScrollerRef}
+              className="no-scrollbar flex gap-4 overflow-x-auto pb-2 md:gap-5"
+            >
+              {recommendationsPending
+                ? Array.from({ length: 8 }).map((_, i) => (
+                    <Skeleton
+                      key={i}
+                      className="aspect-[2/3] w-[152px] shrink-0 rounded-xl sm:w-[184px]"
+                    />
+                  ))
+                : recommendations?.map((item) => (
+                    <MediaCard key={`${item.mediaType}-${item.id}`} item={item} />
+                  ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => scrollRecommendations(1)}
+              aria-label="Scroll You might also like right"
+              className="absolute right-2 top-[38%] z-10 hidden size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-black/75 text-white opacity-0 shadow-xl backdrop-blur-md transition-all hover:border-primary/60 hover:bg-black group-hover/row:opacity-100 md:flex"
+            >
+              <ChevronRight className="size-5" />
+            </button>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

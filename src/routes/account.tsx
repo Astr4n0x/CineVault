@@ -13,9 +13,9 @@ import { Input } from "@/components/ui/input";
 
 export const Route = createFileRoute("/account")({
   head: () => ({
-    meta: [{ title: "Account — CineVault" }],
+    meta: [{ title: "Account - CineVault" }],
   }),
-  component: AccountPage,
+  component: AccountPageContent,
 });
 
 function getWatchLink(item: WatchHistoryItem) {
@@ -50,7 +50,7 @@ function getWatchlistDetailLink(item: WatchlistItem) {
   };
 }
 
-function AccountPage() {
+export function AccountPageContent() {
   const {
     user,
     loading,

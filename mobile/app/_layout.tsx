@@ -32,6 +32,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/success" options={{ headerShown: false }} />
           <Stack.Screen
             name="title/[mediaType]/[id]"
             options={{
@@ -41,6 +42,9 @@ export default function RootLayout() {
             }}
           />
           <Stack.Screen name="watch/[mediaType]/[id]" options={{ title: "Now Playing" }} />
+          <Stack.Screen name="popular" options={{ title: "Popular" }} />
+          <Stack.Screen name="top-rated" options={{ title: "Top Rated" }} />
+          <Stack.Screen name="trending" options={{ title: "Trending" }} />
           <Stack.Screen
             name="anime/[id]"
             options={{

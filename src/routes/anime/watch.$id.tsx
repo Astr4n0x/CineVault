@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useMemo, useState } from "react";
@@ -19,6 +19,7 @@ import {
   Star,
 } from "lucide-react";
 import { getAnimeDetail, getAnimeStream, type AnimeAudioType } from "@/lib/anime.functions";
+import { withAutoplayParam } from "@/lib/servers";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { usePlayerFullscreen } from "@/hooks/use-player-fullscreen";
@@ -39,7 +40,7 @@ export const Route = createFileRoute("/anime/watch/$id")({
   },
   head: () => ({
     meta: [
-      { title: "Watch Anime — CineVault" },
+      { title: "Watch Anime - CineVault" },
       { name: "description", content: "Stream subbed and dubbed anime episodes on CineVault." },
     ],
   }),
@@ -48,8 +49,19 @@ export const Route = createFileRoute("/anime/watch/$id")({
 
 function AnimePlayerPage() {
   const { id } = Route.useParams();
-  const { ep: searchEp, audio: searchAudio, ani: searchAni } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const search = Route.useSearch();
+  return <AnimePlayerPageContent id={id} search={search} />;
+}
+
+export function AnimePlayerPageContent({
+  id,
+  search,
+}: {
+  id: string;
+  search: { ep?: number | undefined; audio?: AnimeAudioType | undefined; ani?: number | undefined };
+}) {
+  const { ep: searchEp, audio: searchAudio, ani: searchAni } = search;
+  const navigate = useNavigate();
   const idNum = Number(id);
 
   const fetchDetail = useServerFn(getAnimeDetail);
@@ -64,6 +76,12 @@ function AnimePlayerPage() {
     enabled: Number.isFinite(idNum) && idNum > 0,
     staleTime: 10 * 60_000,
   });
+
+  useEffect(() => {
+    if (detail?.title) {
+      document.title = `Watch ${detail.title} - CineVault`;
+    }
+  }, [detail?.title]);
 
   const resolvedAniId = detail?.aniId ?? searchAni ?? (Number.isFinite(idNum) ? idNum : null);
   const resolvedMalId = detail?.malId ?? null;
@@ -107,7 +125,7 @@ function AnimePlayerPage() {
     () => servers.find((s) => s.id === selectedServerId) ?? servers[0] ?? null,
     [servers, selectedServerId],
   );
-  const embedUrl = activeServer?.embedUrl ?? "";
+  const embedUrl = activeServer?.embedUrl ? withAutoplayParam(activeServer.embedUrl) : "";
 
   useEffect(() => {
     if (!embedUrl) {
@@ -163,6 +181,8 @@ function AnimePlayerPage() {
 
   const setWatchParams = (nextEp: number, nextAudio: AnimeAudioType) => {
     void navigate({
+      to: "/anime/watch/$id",
+      params: { id },
       search: { ep: nextEp, audio: nextAudio, ani: searchAni },
       replace: true,
     });
@@ -258,35 +278,7 @@ function AnimePlayerPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2">
                 <Server className="size-4 text-primary" />
-                <label htmlFor="anime-server-select" className="text-sm font-semibold">
-                  Server
-                </label>
-                <div className="relative">
-                  <select
-                    id="anime-server-select"
-                    aria-label="Select anime streaming server"
-                    value={activeServer?.id ?? ""}
-                    disabled={servers.length === 0}
-                    onChange={(e) => {
-                      setSelectedServerId(e.target.value);
-                      setIsFrameLoading(true);
-                    }}
-                    className="appearance-none rounded-lg border border-white/10 bg-background/80 py-1.5 pl-3 pr-8 text-xs font-medium text-foreground transition-colors focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none disabled:opacity-50"
-                  >
-                    {servers.length > 0 ? (
-                      servers.map((server, idx) => (
-                        <option key={server.id} value={server.id}>
-                          Server {idx + 1}: {server.name}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">
-                        {detailPending || streamPending ? "Loading..." : "Unavailable"}
-                      </option>
-                    )}
-                  </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                </div>
+                <span className="text-sm font-semibold">Servers</span>
 
                 {/* SUB / DUB toggle */}
                 <div

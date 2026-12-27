@@ -18,6 +18,7 @@ WebBrowser.maybeCompleteAuthSession();
 interface AuthResult {
   error: string | null;
   needsEmailVerification?: boolean;
+  cancelled?: boolean;
 }
 
 interface AuthContextValue {
@@ -140,7 +141,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
     if (result.type !== "success" || !result.url) {
-      return { error: result.type === "cancel" ? null : "Google sign-in was cancelled." };
+      return result.type === "cancel"
+        ? { error: null, cancelled: true }
+        : { error: "Google sign-in was cancelled." };
     }
 
     const { code, accessToken, refreshToken, errorDescription } = extractOAuthParams(result.url);

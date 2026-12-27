@@ -35,6 +35,17 @@ export function MediaRow({
     el.scrollBy({ left: direction * Math.max(320, el.clientWidth * 0.75), behavior: "smooth" });
   };
 
+  const exploreTarget = path.includes("popular")
+    ? { to: "/popular", search: { type: mediaType } }
+    : path.includes("top_rated")
+      ? { to: "/top-rated", search: { type: mediaType } }
+      : path.includes("trending")
+        ? { to: "/trending", search: { type: mediaType } }
+        : {
+            to: mediaType === "tv" ? "/series" : "/movies",
+            search: { genre: genreId },
+          };
+
   return (
     <section className="group/row relative py-6">
       <div className="mx-auto mb-3.5 flex max-w-[1600px] items-baseline justify-between px-4 md:px-8">
@@ -44,7 +55,8 @@ export function MediaRow({
         </div>
 
         <Link
-          to={mediaType === "tv" ? "/series" : "/movies"}
+          to={exploreTarget.to}
+          search={exploreTarget.search}
           className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground transition-colors hover:text-primary"
         >
           Explore all

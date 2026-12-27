@@ -1,17 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
 import { getGenres, getList, type MediaType } from "@/lib/tmdb.functions";
 import { MediaCard } from "./MediaCard";
+import { PaginationBar } from "./PaginationBar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export function BrowseGrid({ mediaType, heading }: { mediaType: MediaType; heading: string }) {
+export function BrowseGrid({
+  mediaType,
+  heading,
+  initialGenreId,
+}: {
+  mediaType: MediaType;
+  heading: string;
+  initialGenreId?: number | undefined;
+}) {
   const fetchGenres = useServerFn(getGenres);
   const fetchList = useServerFn(getList);
-  const [genreId, setGenreId] = useState<number | undefined>();
+  const [genreId, setGenreId] = useState<number | undefined>(initialGenreId);
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    setGenreId(initialGenreId);
+    setPage(1);
+  }, [initialGenreId, mediaType]);
 
   const genres = useQuery({
     queryKey: ["genres", mediaType],
@@ -22,9 +36,18 @@ export function BrowseGrid({ mediaType, heading }: { mediaType: MediaType; headi
   const list = useQuery({
     queryKey: ["browse", mediaType, genreId ?? null, page],
     queryFn: () =>
-      fetchList({ data: { mediaType, path: `/discover/${mediaType}`, genreId, page } }),
+      fetchList({
+        data: { mediaType, path: `/discover/${mediaType}`, genreId, page, pagesPerBatch: 3 },
+      }),
     staleTime: 5 * 60_000,
   });
+
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const pick = (id?: number) => {
     setGenreId(id);
@@ -97,29 +120,11 @@ export function BrowseGrid({ mediaType, heading }: { mediaType: MediaType; headi
         </p>
       )}
 
-      <div className="mt-12 flex items-center justify-center gap-3">
-        <Button
-          variant="secondary"
-          className="gap-1.5 rounded-full px-5"
-          disabled={page <= 1}
-          onClick={() => setPage((p) => p - 1)}
-        >
-          <ChevronLeft className="size-4" />
-          Previous
-        </Button>
-        <span className="rounded-full border border-white/10 bg-card px-4 py-1.5 text-xs font-semibold tabular-nums">
-          Page {page}
-        </span>
-        <Button
-          variant="secondary"
-          className="gap-1.5 rounded-full px-5"
-          disabled={!!list.data && page >= list.data.totalPages}
-          onClick={() => setPage((p) => p + 1)}
-        >
-          Next
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
+      <PaginationBar
+        page={page}
+        totalPages={list.data?.totalPages}
+        onPageChange={handlePageChange}
+      />
     </div>
   );
 }

@@ -69,20 +69,57 @@ export async function fetchList(params: {
   page?: number;
   genreId?: number;
   query?: string;
+  pagesPerBatch?: number;
 }) {
-  const { mediaType, path, page = 1, genreId, query } = params;
-  const res = await tmdb<{ results: RawItem[]; total_pages: number }>(path, {
-    page,
+  const { mediaType, path, page = 1, genreId, query, pagesPerBatch = 1 } = params;
+  const baseParams = {
     with_genres: genreId,
     query,
     include_adult: "false",
     sort_by: path.includes("discover") ? "popularity.desc" : undefined,
+  };
+
+  const startTmdbPage = (page - 1) * pagesPerBatch + 1;
+  const first = await tmdb<{ results: RawItem[]; total_pages: number }>(path, {
+    ...baseParams,
+    page: startTmdbPage,
   });
+
+  const cappedTmdbPages = Math.min(first.total_pages ?? 1, 500);
+  const extraPageNumbers: number[] = [];
+  for (let offset = 1; offset < pagesPerBatch; offset++) {
+    const nextPage = startTmdbPage + offset;
+    if (nextPage <= cappedTmdbPages) {
+      extraPageNumbers.push(nextPage);
+    }
+  }
+
+  const extraResponses =
+    extraPageNumbers.length > 0
+      ? await Promise.all(
+          extraPageNumbers.map((p) =>
+            tmdb<{ results: RawItem[]; total_pages: number }>(path, {
+              ...baseParams,
+              page: p,
+            }),
+          ),
+        )
+      : [];
+
+  const seen = new Set<number>();
+  const items: MediaItem[] = [];
+  for (const res of [first, ...extraResponses]) {
+    for (const r of res.results) {
+      if ((r.poster_path || r.backdrop_path) && !seen.has(r.id)) {
+        seen.add(r.id);
+        items.push(normalize(r, mediaType));
+      }
+    }
+  }
+
   return {
-    items: res.results
-      .filter((r) => r.poster_path || r.backdrop_path)
-      .map((r) => normalize(r, mediaType)),
-    totalPages: Math.min(res.total_pages ?? 1, 500),
+    items,
+    totalPages: Math.max(1, Math.ceil(cappedTmdbPages / pagesPerBatch)),
   };
 }
 
@@ -190,4 +227,49 @@ export async function fetchTvSeasons(id: number) {
       name: s.name,
       episodeCount: s.episode_count,
     }));
+}
+
+export interface TvEpisodeDetail {
+  number: number;
+  name: string;
+  overview: string;
+  rating: number;
+  airDate: string | null;
+  runtime: number | null;
+  still: string | null;
+}
+
+export async function fetchTvSeasonEpisodes(id: number, season: number): Promise<TvEpisodeDetail[]> {
+  type EpisodeRaw = {
+    episode_number: number;
+    name?: string;
+    overview?: string;
+    vote_average?: number;
+    air_date?: string | null;
+    runtime?: number | null;
+    still_path?: string | null;
+  };
+  const raw = await tmdb<{ episodes?: EpisodeRaw[] }>(`/tv/${id}/season/${season}`);
+  return (raw.episodes ?? []).map((ep) => ({
+    number: ep.episode_number,
+    name: ep.name || `Episode ${ep.episode_number}`,
+    overview: ep.overview || "",
+    rating: Math.round((ep.vote_average || 0) * 10) / 10,
+    airDate: ep.air_date ?? null,
+    runtime: ep.runtime ?? null,
+    still: img(ep.still_path, "w300"),
+  }));
+}
+
+export async function fetchRecommendations(mediaType: MediaType, id: number): Promise<MediaItem[]> {
+  const rec = await tmdb<{ results?: RawItem[] }>(`/${mediaType}/${id}/recommendations`);
+  const items = rec.results?.filter((r) => r.poster_path || r.backdrop_path) ?? [];
+  if (items.length > 0) {
+    return items.slice(0, 18).map((r) => normalize(r, mediaType));
+  }
+  const sim = await tmdb<{ results?: RawItem[] }>(`/${mediaType}/${id}/similar`);
+  return (sim.results ?? [])
+    .filter((r) => r.poster_path || r.backdrop_path)
+    .slice(0, 18)
+    .map((r) => normalize(r, mediaType));
 }

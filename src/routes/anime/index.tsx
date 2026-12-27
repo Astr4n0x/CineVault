@@ -8,23 +8,23 @@ import { AnimeRow } from "@/components/AnimeRow";
 export const Route = createFileRoute("/anime/")({
   head: () => ({
     meta: [
-      { title: "Anime — CineVault" },
+      { title: "Anime - CineVault" },
       {
         name: "description",
         content:
           "Discover airing, top-rated and popular anime across every genre and stream subbed or dubbed episodes.",
       },
-      { property: "og:title", content: "Anime — CineVault" },
+      { property: "og:title", content: "Anime - CineVault" },
       {
         property: "og:description",
         content: "Dedicated anime discovery and streaming library, separate from movies & series.",
       },
     ],
   }),
-  component: AnimeHome,
+  component: AnimeIndexPageContent,
 });
 
-function AnimeHome() {
+export function AnimeIndexPageContent() {
   const fetchHome = useServerFn(getAnimeHome);
   const { data, isPending, isError } = useQuery({
     queryKey: ["anime-home"],

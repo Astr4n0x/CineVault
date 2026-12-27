@@ -46,6 +46,10 @@ export const Route = createFileRoute("/title/$mediaType/$id")({
 
 function DetailPage() {
   const { mediaType, id } = Route.useParams();
+  return <DetailPageContent mediaType={mediaType} id={id} />;
+}
+
+export function DetailPageContent({ mediaType, id }: { mediaType: string; id: string }) {
   const navigate = useNavigate();
   const fetchDetail = useServerFn(getDetail);
   const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
@@ -54,6 +58,12 @@ function DetailPage() {
     queryFn: () =>
       fetchDetail({ data: { mediaType: mediaType === "tv" ? "tv" : "movie", id: Number(id) } }),
   });
+
+  useEffect(() => {
+    if (data?.title) {
+      document.title = `${data.title} - CineVault`;
+    }
+  }, [data?.title]);
 
   const [showProviders, setShowProviders] = useState(false);
   const [selectedServer, setSelectedServer] = useState(DEFAULT_SERVER_ID);
@@ -169,7 +179,7 @@ function DetailPage() {
               <Link
                 to="/watch/$mediaType/$id"
                 params={{ mediaType, id }}
-                search={{ server: selectedServer }}
+                search={{ server: selectedServer, season: undefined, episode: undefined }}
               >
                 <Play className="size-4 fill-current" />
                 Watch Now
