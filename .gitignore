@@ -10,21 +10,39 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-webos
 .output
 .vinxi
 .tanstack/**
 .nitro
 *.local
 
+# Environment variables
+.env
+.env*.local
+
+# Packaged app artifacts
+*.ipk
+*.apk
+*.aab
+*.ipa
+
+# Expo / Mobile build artifacts
+.expo/
+mobile/dist/
+*.tsbuildinfo
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
 
-# Editor directories and files
+# Editor & AI tool directories
 .vscode/*
 !.vscode/extensions.json
 .idea
+.claude/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
