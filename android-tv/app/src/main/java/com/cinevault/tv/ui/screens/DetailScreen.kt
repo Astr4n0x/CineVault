@@ -289,7 +289,10 @@ fun DetailScreen(
                                     modifier = Modifier.width(240.dp),
                                     shape = CardDefaults.shape(RoundedCornerShape(12.dp)),
                                     border = CardDefaults.border(
-                                        focusedBorder = Border(BorderStroke(2.5.dp, CineVaultColors.Primary), RoundedCornerShape(12.dp)),
+                                        focusedBorder = Border(
+                                            border = BorderStroke(2.5.dp, CineVaultColors.Primary),
+                                            shape = RoundedCornerShape(12.dp),
+                                        ),
                                     ),
                                     colors = CardDefaults.colors(containerColor = CineVaultColors.Card),
                                 ) {
