@@ -24,10 +24,15 @@ export interface WatchHistoryItem {
 export type RecordWatchInput = Omit<WatchHistoryItem, "media_key" | "watched_at">;
 
 const STORAGE_PREFIX = "cinevault.watchHistory.";
+const GUEST_SCOPE = "guest";
 
-async function getLocalHistory(userId: string): Promise<WatchHistoryItem[]> {
+function getStorageScope(userId: string | null): string {
+  return userId ?? GUEST_SCOPE;
+}
+
+async function getLocalHistory(scope: string): Promise<WatchHistoryItem[]> {
   try {
-    const raw = await AsyncStorage.getItem(`${STORAGE_PREFIX}${userId}`);
+    const raw = await AsyncStorage.getItem(`${STORAGE_PREFIX}${scope}`);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as WatchHistoryItem[]) : [];
@@ -36,12 +41,67 @@ async function getLocalHistory(userId: string): Promise<WatchHistoryItem[]> {
   }
 }
 
-async function setLocalHistory(userId: string, items: WatchHistoryItem[]): Promise<void> {
+async function setLocalHistory(scope: string, items: WatchHistoryItem[]): Promise<void> {
   try {
-    await AsyncStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(items.slice(0, 20)));
+    await AsyncStorage.setItem(`${STORAGE_PREFIX}${scope}`, JSON.stringify(items.slice(0, 20)));
   } catch {
     // Ignore storage errors
   }
+}
+
+export async function getGuestWatchHistory(): Promise<WatchHistoryItem[]> {
+  return getLocalHistory(GUEST_SCOPE);
+}
+
+export async function clearGuestWatchHistory(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(`${STORAGE_PREFIX}${GUEST_SCOPE}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function uploadGuestWatchHistoryToAccount(userId: string): Promise<void> {
+  const guestItems = await getGuestWatchHistory();
+  if (guestItems.length === 0) return;
+
+  if (supabase) {
+    const rows = guestItems.map((item) => ({
+      user_id: userId,
+      media_key: item.media_key,
+      media_id: item.media_id,
+      media_type: item.media_type,
+      title: item.title,
+      poster: item.poster,
+      backdrop: item.backdrop,
+      rating: item.rating,
+      year: item.year,
+      season: item.season,
+      episode: item.episode,
+      audio: item.audio,
+      watched_at: item.watched_at,
+    }));
+    const { error } = await supabase
+      .from("watch_history")
+      .upsert(rows, { onConflict: "user_id,media_key" });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const existing = await getLocalHistory(userId);
+  const mergedMap = new Map<string, WatchHistoryItem>();
+  for (const item of [...guestItems, ...existing]) {
+    const prev = mergedMap.get(item.media_key);
+    if (!prev || item.watched_at > prev.watched_at) {
+      mergedMap.set(item.media_key, item);
+    }
+  }
+  const merged = Array.from(mergedMap.values())
+    .sort((a, b) => b.watched_at.localeCompare(a.watched_at))
+    .slice(0, 20);
+  await setLocalHistory(userId, merged);
+  await clearGuestWatchHistory();
 }
 
 export function formatSeriesEpisodeTag(item: {
@@ -65,12 +125,12 @@ export function useWatchHistory() {
 
   const { data: items = [], isPending } = useQuery({
     queryKey: ["watch-history", userId],
-    enabled: Boolean(userId),
+    enabled: true,
     staleTime: 60_000,
     queryFn: async (): Promise<WatchHistoryItem[]> => {
-      if (!userId) return [];
-      const cached = await getLocalHistory(userId);
-      if (!supabase) return cached;
+      const scope = getStorageScope(userId);
+      const cached = await getLocalHistory(scope);
+      if (!userId || !supabase) return cached;
 
       const { data, error } = await supabase
         .from("watch_history")
@@ -107,7 +167,7 @@ export function useWatchHistory() {
 
   const recordWatch = useCallback(
     async (input: RecordWatchInput) => {
-      if (!userId) return;
+      const scope = getStorageScope(userId);
       const mediaKey = `${input.media_type}:${input.media_id}`;
       const entry: WatchHistoryItem = {
         ...input,
@@ -115,12 +175,12 @@ export function useWatchHistory() {
         watched_at: new Date().toISOString(),
       };
 
-      const existing = (await getLocalHistory(userId)).filter((i) => i.media_key !== mediaKey);
+      const existing = (await getLocalHistory(scope)).filter((i) => i.media_key !== mediaKey);
       const nextList = [entry, ...existing].slice(0, 20);
-      await setLocalHistory(userId, nextList);
+      await setLocalHistory(scope, nextList);
       queryClient.setQueryData(["watch-history", userId], nextList);
 
-      if (supabase) {
+      if (userId && supabase) {
         await supabase.from("watch_history").upsert(
           {
             user_id: userId,
@@ -146,13 +206,17 @@ export function useWatchHistory() {
 
   const removeWatch = useCallback(
     async (mediaKey: string) => {
-      if (!userId) return;
-      const nextList = (await getLocalHistory(userId)).filter((i) => i.media_key !== mediaKey);
-      await setLocalHistory(userId, nextList);
+      const scope = getStorageScope(userId);
+      const nextList = (await getLocalHistory(scope)).filter((i) => i.media_key !== mediaKey);
+      await setLocalHistory(scope, nextList);
       queryClient.setQueryData(["watch-history", userId], nextList);
 
-      if (supabase) {
-        await supabase.from("watch_history").delete().eq("user_id", userId).eq("media_key", mediaKey);
+      if (userId && supabase) {
+        await supabase
+          .from("watch_history")
+          .delete()
+          .eq("user_id", userId)
+          .eq("media_key", mediaKey);
       }
     },
     [queryClient, userId],

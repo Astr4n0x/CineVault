@@ -4,7 +4,6 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -13,7 +12,6 @@ import {
   View,
 } from "react-native";
 import { fetchAnimeDetail } from "@/lib/anime";
-import { useAuth } from "@/lib/auth";
 import { Colors } from "@/lib/theme";
 import { useWatchlist } from "@/lib/watchlist";
 
@@ -22,11 +20,14 @@ export default function AnimeDetailScreen() {
   const router = useRouter();
   const numericId = Number(id);
 
-  const { user } = useAuth();
   const { isInWatchlist, toggleWatchlist } = useWatchlist();
   const saved = isInWatchlist("anime", numericId);
 
-  const { data: detail, isPending, error } = useQuery({
+  const {
+    data: detail,
+    isPending,
+    error,
+  } = useQuery({
     queryKey: ["anime-detail", numericId],
     queryFn: () => fetchAnimeDetail(numericId),
     enabled: Number.isFinite(numericId),
@@ -51,13 +52,6 @@ export default function AnimeDetailScreen() {
   const totalEp = detail.episodes ?? Math.max(detail.episodeTitles.length, 1);
 
   const handleWatchlist = async () => {
-    if (!user) {
-      Alert.alert("Sign in required", "Sign in on the Account tab to save anime to your watchlist.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Go to Account", onPress: () => router.push("/(tabs)/account") },
-      ]);
-      return;
-    }
     await toggleWatchlist({
       media_id: detail.id,
       media_type: "anime",

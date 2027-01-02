@@ -5,7 +5,6 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Image,
   Linking,
@@ -15,7 +14,6 @@ import {
   Text,
   View,
 } from "react-native";
-import { useAuth } from "@/lib/auth";
 import { buildDownloadUrl } from "@/lib/servers";
 import { Colors } from "@/lib/theme";
 import { fetchDetail, type MediaType } from "@/lib/tmdb";
@@ -27,11 +25,14 @@ export default function TitleDetailScreen() {
   const normalizedType: MediaType = mediaType === "tv" ? "tv" : "movie";
   const numericId = Number(id);
 
-  const { user } = useAuth();
   const { isInWatchlist, toggleWatchlist } = useWatchlist();
   const saved = isInWatchlist(normalizedType, numericId);
 
-  const { data: detail, isPending, error } = useQuery({
+  const {
+    data: detail,
+    isPending,
+    error,
+  } = useQuery({
     queryKey: ["tmdb-detail", normalizedType, numericId],
     queryFn: () => fetchDetail(normalizedType, numericId),
     enabled: Number.isFinite(numericId),
@@ -54,13 +55,6 @@ export default function TitleDetailScreen() {
   }
 
   const handleWatchlist = async () => {
-    if (!user) {
-      Alert.alert("Sign in required", "Sign in on the Account tab to save titles to your watchlist.", [
-        { text: "Cancel", style: "cancel" },
-        { text: "Go to Account", onPress: () => router.push("/(tabs)/account") },
-      ]);
-      return;
-    }
     await toggleWatchlist({
       media_id: detail.id,
       media_type: normalizedType,

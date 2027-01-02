@@ -1,16 +1,12 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
-import { useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -22,71 +18,9 @@ import { useWatchlist } from "@/lib/watchlist";
 
 export default function AccountScreen() {
   const router = useRouter();
-  const {
-    user,
-    loading,
-    isConfigured,
-    signInWithEmail,
-    signUpWithEmail,
-    signInWithGoogle,
-    signOut,
-  } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const { items: history, removeWatch } = useWatchHistory();
   const { items: watchlist, removeFromWatchlist } = useWatchlist();
-
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [fullName, setFullName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-
-  const handleSubmit = async () => {
-    setError(null);
-    setNotice(null);
-    if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      if (mode === "signin") {
-        const res = await signInWithEmail(email.trim(), password);
-        if (res.error) {
-          setError(res.error);
-        } else {
-          router.replace("/auth/success" as Href);
-        }
-      } else {
-        const res = await signUpWithEmail(email.trim(), password, fullName.trim() || undefined);
-        if (res.error) {
-          setError(res.error);
-        } else if (res.needsEmailVerification) {
-          setNotice("Account created! Check your email to confirm your address before signing in.");
-        } else {
-          router.replace("/auth/success" as Href);
-        }
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setError(null);
-    setSubmitting(true);
-    try {
-      const res = await signInWithGoogle();
-      if (res.error) {
-        setError(res.error);
-      } else if (!res.cancelled) {
-        router.replace("/auth/success" as Href);
-      }
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -96,122 +30,128 @@ export default function AccountScreen() {
     );
   }
 
+  const renderSavedSections = (isGuest: boolean) => (
+    <>
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>My Watchlist ({watchlist.length})</Text>
+          {isGuest && watchlist.length > 0 && <Text style={styles.localBadge}>Saved locally</Text>}
+        </View>
+        {watchlist.length === 0 ? (
+          <Text style={styles.emptySection}>
+            Your watchlist is empty. Tap + Watchlist on any title to save it here.
+          </Text>
+        ) : (
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={watchlist}
+            keyExtractor={(item) => item.media_key}
+            renderItem={({ item }) => (
+              <PosterCard
+                title={item.title}
+                poster={item.poster}
+                rating={item.rating}
+                year={item.year}
+                onRemove={() => void removeFromWatchlist(item.media_key)}
+                onPress={() => {
+                  if (item.media_type === "anime") {
+                    router.push({ pathname: "/anime/[id]", params: { id: String(item.media_id) } });
+                  } else {
+                    router.push({
+                      pathname: "/title/[mediaType]/[id]",
+                      params: { mediaType: item.media_type, id: String(item.media_id) },
+                    });
+                  }
+                }}
+              />
+            )}
+          />
+        )}
+      </View>
+
+      <View style={styles.section}>
+        <View style={styles.sectionHeaderRow}>
+          <Text style={styles.sectionTitle}>Watch History ({history.length})</Text>
+          {isGuest && history.length > 0 && <Text style={styles.localBadge}>Saved locally</Text>}
+        </View>
+        {history.length === 0 ? (
+          <Text style={styles.emptySection}>
+            Titles you watch will appear here so you can resume anytime.
+          </Text>
+        ) : (
+          <FlatList
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            data={history}
+            keyExtractor={(item) => item.media_key}
+            renderItem={({ item }) => (
+              <PosterCard
+                title={item.title}
+                poster={item.poster}
+                rating={item.rating}
+                year={item.year}
+                badge={formatSeriesEpisodeTag(item)}
+                onRemove={() => void removeWatch(item.media_key)}
+                onPress={() => {
+                  if (item.media_type === "anime") {
+                    router.push({
+                      pathname: "/anime/watch/[id]",
+                      params: {
+                        id: String(item.media_id),
+                        ep: String(item.episode ?? 1),
+                        audio: item.audio ?? "sub",
+                      },
+                    });
+                  } else {
+                    router.push({
+                      pathname: "/watch/[mediaType]/[id]",
+                      params: {
+                        mediaType: item.media_type,
+                        id: String(item.media_id),
+                        season: item.media_type === "tv" ? String(item.season ?? 1) : undefined,
+                        episode: item.media_type === "tv" ? String(item.episode ?? 1) : undefined,
+                      },
+                    });
+                  }
+                }}
+              />
+            )}
+          />
+        )}
+      </View>
+    </>
+  );
+
   if (!user) {
     return (
       <SafeAreaView style={styles.safe} edges={["top"]}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          style={{ flex: 1 }}
-        >
-          <ScrollView contentContainerStyle={styles.authScroll} keyboardShouldPersistTaps="handled">
-            <View style={styles.authCard}>
-              <View style={styles.avatarCircle}>
-                <Ionicons name="person" size={28} color={Colors.primary} />
+        <ScrollView contentContainerStyle={styles.profileScroll}>
+          <View style={styles.profileCard}>
+            <View style={styles.profileLeft}>
+              <View style={styles.avatarCircleSmall}>
+                <Ionicons name="person" size={22} color={Colors.primary} />
               </View>
-              <Text style={styles.authTitle}>
-                {mode === "signin" ? "Sign in to CineVault" : "Create CineVault Account"}
-              </Text>
-              <Text style={styles.authSubtitle}>
-                Sync your Watchlist and Continue Watching across mobile, web, and TV.
-              </Text>
-
-              {!isConfigured && (
-                <View style={styles.warnBox}>
-                  <Text style={styles.warnText}>
-                    Supabase is not configured. Add EXPO_PUBLIC_SUPABASE_URL and
-                    EXPO_PUBLIC_SUPABASE_ANON_KEY to mobile/.env.
-                  </Text>
-                </View>
-              )}
-
-              <Pressable
-                style={({ pressed }) => [styles.googleBtn, pressed && { opacity: 0.85 }]}
-                onPress={() => void handleGoogle()}
-                disabled={submitting}
-              >
-                <Ionicons name="logo-google" size={18} color={Colors.text} />
-                <Text style={styles.googleBtnText}>Continue with Google</Text>
-              </Pressable>
-
-              <View style={styles.dividerRow}>
-                <View style={styles.dividerLine} />
-                <Text style={styles.dividerText}>OR</Text>
-                <View style={styles.dividerLine} />
-              </View>
-
-              {mode === "signup" && (
-                <TextInput
-                  value={fullName}
-                  onChangeText={setFullName}
-                  placeholder="Full Name (optional)"
-                  placeholderTextColor={Colors.muted}
-                  style={styles.input}
-                />
-              )}
-
-              <TextInput
-                value={email}
-                onChangeText={setEmail}
-                placeholder="Email address"
-                placeholderTextColor={Colors.muted}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoCorrect={false}
-                style={styles.input}
-              />
-
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                placeholder="Password"
-                placeholderTextColor={Colors.muted}
-                secureTextEntry
-                style={styles.input}
-              />
-
-              {error && (
-                <View style={styles.errorBox}>
-                  <Text style={styles.errorText}>{error}</Text>
-                </View>
-              )}
-
-              {notice && (
-                <View style={styles.noticeBox}>
-                  <Text style={styles.noticeText}>{notice}</Text>
-                </View>
-              )}
-
-              <Pressable
-                style={({ pressed }) => [styles.submitBtn, pressed && { opacity: 0.85 }]}
-                onPress={() => void handleSubmit()}
-                disabled={submitting}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={Colors.primaryForeground} />
-                ) : (
-                  <Text style={styles.submitBtnText}>
-                    {mode === "signin" ? "Sign In" : "Create Account"}
-                  </Text>
-                )}
-              </Pressable>
-
-              <Pressable
-                onPress={() => {
-                  setMode((m) => (m === "signin" ? "signup" : "signin"));
-                  setError(null);
-                  setNotice(null);
-                }}
-                style={styles.switchModeBtn}
-              >
-                <Text style={styles.switchModeText}>
-                  {mode === "signin"
-                    ? "Don't have an account? Sign Up"
-                    : "Already have an account? Sign In"}
+              <View style={{ flex: 1 }}>
+                <Text numberOfLines={1} style={styles.profileName}>
+                  Guest Account
                 </Text>
-              </Pressable>
+                <Text numberOfLines={1} style={styles.profileEmail}>
+                  Sign in to sync across devices
+                </Text>
+              </View>
             </View>
-          </ScrollView>
-        </KeyboardAvoidingView>
+            <Pressable
+              style={({ pressed }) => [styles.signInBtn, pressed && { opacity: 0.85 }]}
+              onPress={() => router.push("/auth" as Href)}
+            >
+              <Ionicons name="log-in-outline" size={16} color={Colors.primaryForeground} />
+              <Text style={styles.signInBtnText}>Sign In / Sign Up</Text>
+            </Pressable>
+          </View>
+
+          {renderSavedSections(true)}
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -244,88 +184,7 @@ export default function AccountScreen() {
           </Pressable>
         </View>
 
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>My Watchlist ({watchlist.length})</Text>
-          {watchlist.length === 0 ? (
-            <Text style={styles.emptySection}>
-              Your watchlist is empty. Tap + Watchlist on any title to save it here.
-            </Text>
-          ) : (
-            <FlatList
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              data={watchlist}
-              keyExtractor={(item) => item.media_key}
-              renderItem={({ item }) => (
-                <PosterCard
-                  title={item.title}
-                  poster={item.poster}
-                  rating={item.rating}
-                  year={item.year}
-                  onRemove={() => void removeFromWatchlist(item.media_key)}
-                  onPress={() => {
-                    if (item.media_type === "anime") {
-                      router.push({ pathname: "/anime/[id]", params: { id: String(item.media_id) } });
-                    } else {
-                      router.push({
-                        pathname: "/title/[mediaType]/[id]",
-                        params: { mediaType: item.media_type, id: String(item.media_id) },
-                      });
-                    }
-                  }}
-                />
-              )}
-            />
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Watch History ({history.length})</Text>
-          {history.length === 0 ? (
-            <Text style={styles.emptySection}>
-              Titles you watch will appear here so you can resume anytime.
-            </Text>
-          ) : (
-            <FlatList
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              data={history}
-              keyExtractor={(item) => item.media_key}
-              renderItem={({ item }) => (
-                <PosterCard
-                  title={item.title}
-                  poster={item.poster}
-                  rating={item.rating}
-                  year={item.year}
-                  badge={formatSeriesEpisodeTag(item)}
-                  onRemove={() => void removeWatch(item.media_key)}
-                  onPress={() => {
-                    if (item.media_type === "anime") {
-                      router.push({
-                        pathname: "/anime/watch/[id]",
-                        params: {
-                          id: String(item.media_id),
-                          ep: String(item.episode ?? 1),
-                          audio: item.audio ?? "sub",
-                        },
-                      });
-                    } else {
-                      router.push({
-                        pathname: "/watch/[mediaType]/[id]",
-                        params: {
-                          mediaType: item.media_type,
-                          id: String(item.media_id),
-                          season: item.media_type === "tv" ? String(item.season ?? 1) : undefined,
-                          episode: item.media_type === "tv" ? String(item.episode ?? 1) : undefined,
-                        },
-                      });
-                    }
-                  }}
-                />
-              )}
-            />
-          )}
-        </View>
+        {renderSavedSections(false)}
       </ScrollView>
     </SafeAreaView>
   );
@@ -530,14 +389,42 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
+  signInBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  signInBtnText: {
+    color: Colors.primaryForeground,
+    fontSize: 13,
+    fontWeight: "700",
+  },
   section: {
     marginTop: 26,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 12,
   },
   sectionTitle: {
     color: Colors.text,
     fontSize: 18,
     fontWeight: "700",
-    marginBottom: 12,
+  },
+  localBadge: {
+    color: Colors.primary,
+    fontSize: 11,
+    fontWeight: "700",
+    backgroundColor: "rgba(234, 179, 8, 0.14)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
   },
   emptySection: {
     color: Colors.muted,

@@ -27,10 +27,10 @@ function getResumeTarget(item: WatchHistoryItem) {
 }
 
 export function RecentWatchedRow() {
-  const { items, isSignedIn } = useWatchHistory();
+  const { items } = useWatchHistory();
   const scrollerRef = useRef<HTMLDivElement>(null);
 
-  if (!isSignedIn || items.length === 0) return null;
+  if (items.length === 0) return null;
 
   const scroll = (dir: number) => {
     const el = scrollerRef.current;

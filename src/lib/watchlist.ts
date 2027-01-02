@@ -19,11 +19,16 @@ export interface WatchlistItem {
 export type WatchlistInput = Omit<WatchlistItem, "media_key" | "added_at">;
 
 const STORAGE_PREFIX = "cinevault.watchlist.";
+const GUEST_SCOPE = "guest";
 
-function getLocalWatchlist(userId: string): WatchlistItem[] {
+function getStorageScope(userId: string | null): string {
+  return userId ?? GUEST_SCOPE;
+}
+
+function getLocalWatchlist(scope: string): WatchlistItem[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${userId}`);
+    const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${scope}`);
     if (!raw) return [];
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed) ? (parsed as WatchlistItem[]) : [];
@@ -32,13 +37,66 @@ function getLocalWatchlist(userId: string): WatchlistItem[] {
   }
 }
 
-function setLocalWatchlist(userId: string, items: WatchlistItem[]): void {
+function setLocalWatchlist(scope: string, items: WatchlistItem[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(items.slice(0, 50)));
+    window.localStorage.setItem(`${STORAGE_PREFIX}${scope}`, JSON.stringify(items.slice(0, 50)));
   } catch {
     // Ignore storage quota errors
   }
+}
+
+export function getGuestWatchlist(): WatchlistItem[] {
+  return getLocalWatchlist(GUEST_SCOPE);
+}
+
+export function clearGuestWatchlist(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(`${STORAGE_PREFIX}${GUEST_SCOPE}`);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export async function uploadGuestWatchlistToAccount(userId: string): Promise<void> {
+  const guestItems = getGuestWatchlist();
+  if (guestItems.length === 0) return;
+
+  if (supabase) {
+    const rows = guestItems.map((item) => ({
+      user_id: userId,
+      media_key: item.media_key,
+      media_id: item.media_id,
+      media_type: item.media_type,
+      title: item.title,
+      poster: item.poster,
+      backdrop: item.backdrop,
+      rating: item.rating,
+      year: item.year,
+      added_at: item.added_at,
+    }));
+    const { error } = await supabase
+      .from("watchlist")
+      .upsert(rows, { onConflict: "user_id,media_key" });
+    if (error) {
+      throw new Error(error.message);
+    }
+  }
+
+  const existing = getLocalWatchlist(userId);
+  const mergedMap = new Map<string, WatchlistItem>();
+  for (const item of [...guestItems, ...existing]) {
+    const prev = mergedMap.get(item.media_key);
+    if (!prev || item.added_at > prev.added_at) {
+      mergedMap.set(item.media_key, item);
+    }
+  }
+  const merged = Array.from(mergedMap.values())
+    .sort((a, b) => b.added_at.localeCompare(a.added_at))
+    .slice(0, 50);
+  setLocalWatchlist(userId, merged);
+  clearGuestWatchlist();
 }
 
 export function useWatchlist() {
@@ -48,12 +106,12 @@ export function useWatchlist() {
 
   const { data: items = [], isPending } = useQuery({
     queryKey: ["watchlist", userId],
-    enabled: Boolean(userId),
+    enabled: true,
     staleTime: 60_000,
     queryFn: async (): Promise<WatchlistItem[]> => {
-      if (!userId) return [];
-      const cached = getLocalWatchlist(userId);
-      if (!supabase) return cached;
+      const scope = getStorageScope(userId);
+      const cached = getLocalWatchlist(scope);
+      if (!userId || !supabase) return cached;
 
       const { data, error } = await supabase
         .from("watchlist")
@@ -93,12 +151,12 @@ export function useWatchlist() {
 
   const removeFromWatchlist = useCallback(
     async (mediaKey: string) => {
-      if (!userId) return;
-      const nextList = getLocalWatchlist(userId).filter((i) => i.media_key !== mediaKey);
-      setLocalWatchlist(userId, nextList);
+      const scope = getStorageScope(userId);
+      const nextList = getLocalWatchlist(scope).filter((i) => i.media_key !== mediaKey);
+      setLocalWatchlist(scope, nextList);
       queryClient.setQueryData(["watchlist", userId], nextList);
 
-      if (supabase) {
+      if (userId && supabase) {
         await supabase.from("watchlist").delete().eq("user_id", userId).eq("media_key", mediaKey);
       }
     },
@@ -107,7 +165,7 @@ export function useWatchlist() {
 
   const toggleWatchlist = useCallback(
     async (input: WatchlistInput): Promise<boolean> => {
-      if (!userId) return false;
+      const scope = getStorageScope(userId);
       const mediaKey = `${input.media_type}:${input.media_id}`;
       const exists = items.some((i) => i.media_key === mediaKey);
 
@@ -122,14 +180,11 @@ export function useWatchlist() {
         added_at: new Date().toISOString(),
       };
 
-      const nextList = [
-        entry,
-        ...getLocalWatchlist(userId).filter((i) => i.media_key !== mediaKey),
-      ];
-      setLocalWatchlist(userId, nextList);
+      const nextList = [entry, ...getLocalWatchlist(scope).filter((i) => i.media_key !== mediaKey)];
+      setLocalWatchlist(scope, nextList);
       queryClient.setQueryData(["watchlist", userId], nextList);
 
-      if (supabase) {
+      if (userId && supabase) {
         await supabase.from("watchlist").upsert(
           {
             user_id: userId,

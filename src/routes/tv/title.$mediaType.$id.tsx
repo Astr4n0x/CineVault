@@ -67,7 +67,7 @@ function TvTitleDetailPage() {
 
   const [selectedServer, setSelectedServer] = useState(DEFAULT_SERVER_ID);
   const [selectedSeason, setSelectedSeason] = useState(1);
-  const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
 
   useEffect(() => {
     try {
@@ -184,10 +184,6 @@ function TvTitleDetailPage() {
                 id="tv-detail-watchlist"
                 className={`tv-btn ${isInWatchlist(normalizedMediaType, data.id) ? "tv-btn-primary" : "tv-btn-secondary"}`}
                 onSelect={() => {
-                  if (!isSignedIn) {
-                    void navigate({ to: "/tv/account" });
-                    return;
-                  }
                   void toggleWatchlist({
                     media_id: data.id,
                     media_type: normalizedMediaType,

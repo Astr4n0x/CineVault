@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/lib/auth";
+import { GuestCacheSyncDialog } from "@/components/GuestCacheSyncDialog";
 import { SiteHeader } from "@/components/SiteHeader";
 import { InspectBlocker } from "@/components/InspectBlocker";
 
@@ -238,6 +239,7 @@ function RootComponent() {
     return (
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
+          <GuestCacheSyncDialog />
           <InspectBlocker>
             <Outlet />
           </InspectBlocker>
@@ -249,6 +251,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <GuestCacheSyncDialog />
         <InspectBlocker>
           <div className="flex min-h-screen flex-col">
             <SiteHeader />

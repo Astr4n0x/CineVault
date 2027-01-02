@@ -109,10 +109,171 @@ export function AccountPageContent() {
     );
   }
 
+  const renderSavedSections = (isGuest: boolean) => (
+    <>
+      <section className="mt-10">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <h2 className="text-xl font-bold">Recently Watched ({history.length})</h2>
+          {isGuest && history.length > 0 && (
+            <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              Saved locally
+            </span>
+          )}
+        </div>
+        {history.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-card/40 p-10 text-center text-sm text-muted-foreground">
+            You haven&apos;t watched anything yet. Start watching a movie, series, or anime and it
+            will be saved here automatically.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {history.map((item) => {
+              const tag = formatSeriesEpisodeTag(item);
+              const link = getWatchLink(item);
+              return (
+                <div
+                  key={item.media_key}
+                  className="flex gap-4 rounded-xl border border-white/10 bg-card/60 p-3 transition-colors hover:border-primary/40"
+                >
+                  {item.poster && (
+                    <img
+                      src={item.poster}
+                      alt={item.title}
+                      className="h-28 w-20 shrink-0 rounded-lg object-cover"
+                    />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          {item.media_type}
+                        </span>
+                        {tag && (
+                          <span className="rounded bg-primary/20 px-2 py-0.5 text-[11px] font-bold text-primary">
+                            {tag}
+                          </span>
+                        )}
+                        {item.rating > 0 && (
+                          <span className="inline-flex items-center gap-1 text-xs text-amber-400">
+                            <Star className="size-3 fill-amber-400" />
+                            {item.rating.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 truncate text-base font-semibold">{item.title}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {item.year ? `${item.year} · ` : ""}
+                        Watched {new Date(item.watched_at).toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2">
+                      <Link to={link.to} params={link.params} search={link.search}>
+                        <Button size="sm" className="h-7 gap-1.5 text-xs">
+                          <Play className="size-3 fill-current" />
+                          Resume
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                        onClick={() => void removeWatch(item.media_key)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-12">
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bookmark className="size-5 text-primary" />
+            <h2 className="text-xl font-bold">Want to Watch ({watchlist.length})</h2>
+          </div>
+          {isGuest && watchlist.length > 0 && (
+            <span className="rounded-full bg-primary/15 px-2.5 py-0.5 text-xs font-semibold text-primary">
+              Saved locally
+            </span>
+          )}
+        </div>
+        {watchlist.length === 0 ? (
+          <div className="rounded-2xl border border-white/10 bg-card/40 p-10 text-center text-sm text-muted-foreground">
+            Your Want to Watch list is empty. Open any movie, series, or anime page and click
+            &ldquo;Want to Watch&rdquo; to save it here.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {watchlist.map((item) => {
+              const detailLink = getWatchlistDetailLink(item);
+              return (
+                <div
+                  key={item.media_key}
+                  className="flex gap-4 rounded-xl border border-white/10 bg-card/60 p-3 transition-colors hover:border-primary/40"
+                >
+                  {item.poster && (
+                    <img
+                      src={item.poster}
+                      alt={item.title}
+                      className="h-28 w-20 shrink-0 rounded-lg object-cover"
+                    />
+                  )}
+                  <div className="flex min-w-0 flex-1 flex-col justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          {item.media_type}
+                        </span>
+                        {item.rating > 0 && (
+                          <span className="inline-flex items-center gap-1 text-xs text-amber-400">
+                            <Star className="size-3 fill-amber-400" />
+                            {item.rating.toFixed(1)}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="mt-1 truncate text-base font-semibold">{item.title}</h3>
+                      <p className="text-xs text-muted-foreground">
+                        {item.year ? `${item.year} · ` : ""}
+                        Added {new Date(item.added_at).toLocaleDateString()}
+                      </p>
+                    </div>
+
+                    <div className="mt-2 flex items-center gap-2">
+                      <Link to={detailLink.to} params={detailLink.params}>
+                        <Button size="sm" className="h-7 gap-1.5 text-xs">
+                          <Play className="size-3 fill-current" />
+                          View Title
+                        </Button>
+                      </Link>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                        onClick={() => void removeFromWatchlist(item.media_key)}
+                      >
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    </>
+  );
+
   if (!user) {
     return (
-      <div className="mx-auto max-w-md px-4 py-14">
-        <div className="rounded-2xl border border-white/10 bg-card/80 p-7 shadow-2xl">
+      <div className="mx-auto max-w-[1400px] px-4 py-14 md:px-8">
+        <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-card/80 p-7 shadow-2xl">
           <div className="mb-6 text-center">
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-primary/15 text-primary">
               <User className="size-6" />
@@ -231,6 +392,8 @@ export function AccountPageContent() {
             </button>
           </p>
         </div>
+
+        {renderSavedSections(true)}
       </div>
     );
   }
@@ -267,148 +430,7 @@ export function AccountPageContent() {
         </div>
       </div>
 
-      <section className="mt-10">
-        <h2 className="mb-4 text-xl font-bold">Recently Watched ({history.length})</h2>
-        {history.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-card/40 p-10 text-center text-sm text-muted-foreground">
-            You haven&apos;t watched anything yet. Start watching a movie, series, or anime and it
-            will be saved here automatically.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {history.map((item) => {
-              const tag = formatSeriesEpisodeTag(item);
-              const link = getWatchLink(item);
-              return (
-                <div
-                  key={item.media_key}
-                  className="flex gap-4 rounded-xl border border-white/10 bg-card/60 p-3 transition-colors hover:border-primary/40"
-                >
-                  {item.poster && (
-                    <img
-                      src={item.poster}
-                      alt={item.title}
-                      className="h-28 w-20 shrink-0 rounded-lg object-cover"
-                    />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          {item.media_type}
-                        </span>
-                        {tag && (
-                          <span className="rounded bg-primary/20 px-2 py-0.5 text-[11px] font-bold text-primary">
-                            {tag}
-                          </span>
-                        )}
-                        {item.rating > 0 && (
-                          <span className="inline-flex items-center gap-1 text-xs text-amber-400">
-                            <Star className="size-3 fill-amber-400" />
-                            {item.rating.toFixed(1)}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1 truncate text-base font-semibold">{item.title}</h3>
-                      <p className="text-xs text-muted-foreground">
-                        {item.year ? `${item.year} · ` : ""}
-                        Watched {new Date(item.watched_at).toLocaleDateString()}
-                      </p>
-                    </div>
-
-                    <div className="mt-2 flex items-center gap-2">
-                      <Link to={link.to} params={link.params} search={link.search}>
-                        <Button size="sm" className="h-7 gap-1.5 text-xs">
-                          <Play className="size-3 fill-current" />
-                          Resume
-                        </Button>
-                      </Link>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => void removeWatch(item.media_key)}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="mt-12">
-        <div className="mb-4 flex items-center gap-2">
-          <Bookmark className="size-5 text-primary" />
-          <h2 className="text-xl font-bold">Want to Watch ({watchlist.length})</h2>
-        </div>
-        {watchlist.length === 0 ? (
-          <div className="rounded-2xl border border-white/10 bg-card/40 p-10 text-center text-sm text-muted-foreground">
-            Your Want to Watch list is empty. Open any movie, series, or anime page and click
-            &ldquo;Want to Watch&rdquo; to save it here.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {watchlist.map((item) => {
-              const detailLink = getWatchlistDetailLink(item);
-              return (
-                <div
-                  key={item.media_key}
-                  className="flex gap-4 rounded-xl border border-white/10 bg-card/60 p-3 transition-colors hover:border-primary/40"
-                >
-                  {item.poster && (
-                    <img
-                      src={item.poster}
-                      alt={item.title}
-                      className="h-28 w-20 shrink-0 rounded-lg object-cover"
-                    />
-                  )}
-                  <div className="flex min-w-0 flex-1 flex-col justify-between">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          {item.media_type}
-                        </span>
-                        {item.rating > 0 && (
-                          <span className="inline-flex items-center gap-1 text-xs text-amber-400">
-                            <Star className="size-3 fill-amber-400" />
-                            {item.rating.toFixed(1)}
-                          </span>
-                        )}
-                      </div>
-                      <h3 className="mt-1 truncate text-base font-semibold">{item.title}</h3>
-                      <p className="text-xs text-muted-foreground">
-                        {item.year ? `${item.year} · ` : ""}
-                        Added {new Date(item.added_at).toLocaleDateString()}
-                      </p>
-                    </div>
-
-                    <div className="mt-2 flex items-center gap-2">
-                      <Link to={detailLink.to} params={detailLink.params}>
-                        <Button size="sm" className="h-7 gap-1.5 text-xs">
-                          <Play className="size-3 fill-current" />
-                          View Title
-                        </Button>
-                      </Link>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
-                        onClick={() => void removeFromWatchlist(item.media_key)}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
+      {renderSavedSections(false)}
     </div>
   );
 }

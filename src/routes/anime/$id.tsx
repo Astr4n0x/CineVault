@@ -32,7 +32,7 @@ function AnimeDetailPage() {
 export function AnimeDetailPageContent({ id }: { id: string }) {
   const navigate = useNavigate();
   const fetchDetail = useServerFn(getAnimeDetail);
-  const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
   const { data, isPending, isError } = useQuery({
     queryKey: ["anime-detail", id],
     queryFn: () => fetchDetail({ data: { id: Number(id) } }),
@@ -159,10 +159,6 @@ export function AnimeDetailPageContent({ id }: { id: string }) {
               variant={isInWatchlist("anime", data.id) ? "default" : "secondary"}
               className="h-12 gap-2 rounded-full border border-white/15 px-6 text-sm font-semibold"
               onClick={() => {
-                if (!isSignedIn) {
-                  void navigate({ to: "/account" });
-                  return;
-                }
                 void toggleWatchlist({
                   media_id: data.id,
                   media_type: "anime",

@@ -42,7 +42,7 @@ function TvAnimeDetailPage() {
   const navigate = useNavigate();
   const idNum = Number(id);
   const fetchDetail = useServerFn(getAnimeDetail);
-  const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
 
   const { data, isPending, isError } = useQuery({
     queryKey: ["tv-anime-detail", id],
@@ -165,10 +165,6 @@ function TvAnimeDetailPage() {
                 id="tv-anime-watchlist"
                 className={`tv-btn ${isInWatchlist("anime", data.id) ? "tv-btn-primary" : "tv-btn-secondary"}`}
                 onSelect={() => {
-                  if (!isSignedIn) {
-                    void navigate({ to: "/tv/account" });
-                    return;
-                  }
                   void toggleWatchlist({
                     media_id: data.id,
                     media_type: "anime",

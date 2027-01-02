@@ -1,16 +1,14 @@
 import { useRouter } from "expo-router";
 import { FlatList, StyleSheet, Text, View } from "react-native";
-import { useAuth } from "@/lib/auth";
 import { Colors } from "@/lib/theme";
 import { formatSeriesEpisodeTag, useWatchHistory } from "@/lib/watch-history";
 import { PosterCard } from "./PosterCard";
 
 export function ContinueWatchingRow() {
-  const { user } = useAuth();
   const { items, removeWatch } = useWatchHistory();
   const router = useRouter();
 
-  if (!user || items.length === 0) return null;
+  if (items.length === 0) return null;
 
   return (
     <View style={styles.section}>

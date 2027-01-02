@@ -52,7 +52,7 @@ function DetailPage() {
 export function DetailPageContent({ mediaType, id }: { mediaType: string; id: string }) {
   const navigate = useNavigate();
   const fetchDetail = useServerFn(getDetail);
-  const { isSignedIn, isInWatchlist, toggleWatchlist } = useWatchlist();
+  const { isInWatchlist, toggleWatchlist } = useWatchlist();
   const { data, isPending, isError } = useQuery({
     queryKey: ["detail", mediaType, id],
     queryFn: () =>
@@ -192,10 +192,6 @@ export function DetailPageContent({ mediaType, id }: { mediaType: string; id: st
               variant={isInWatchlist(data.mediaType, data.id) ? "default" : "secondary"}
               className="h-12 gap-2 rounded-full border border-white/15 px-6 text-sm font-semibold"
               onClick={() => {
-                if (!isSignedIn) {
-                  void navigate({ to: "/account" });
-                  return;
-                }
                 void toggleWatchlist({
                   media_id: data.id,
                   media_type: data.mediaType,

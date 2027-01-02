@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
+import { GuestCacheSyncModal } from "@/components/GuestCacheSyncModal";
 import { AuthProvider } from "@/lib/auth";
 import { Colors } from "@/lib/theme";
 
@@ -22,6 +23,7 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <StatusBar style="light" />
+        <GuestCacheSyncModal />
         <Stack
           screenOptions={{
             headerStyle: { backgroundColor: Colors.background },
@@ -32,6 +34,7 @@ export default function RootLayout() {
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/index" options={{ title: "Sign In / Sign Up" }} />
           <Stack.Screen name="auth/success" options={{ headerShown: false }} />
           <Stack.Screen
             name="title/[mediaType]/[id]"

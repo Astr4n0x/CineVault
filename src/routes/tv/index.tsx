@@ -21,7 +21,7 @@ function TvHomePage() {
   const navigate = useNavigate();
   const fetchTrending = useServerFn(getTrending);
   const fetchAnimeHome = useServerFn(getAnimeHome);
-  const { items: watchHistory, isSignedIn } = useWatchHistory();
+  const { items: watchHistory } = useWatchHistory();
 
   const recentCards: TvCardData[] = watchHistory.map((item) => {
     const tag = formatSeriesEpisodeTag(item);
@@ -102,7 +102,7 @@ function TvHomePage() {
         }}
       />
 
-      {isSignedIn && recentCards.length > 0 && (
+      {recentCards.length > 0 && (
         <TvStaticRow rowId="tv-home-recent" title="Recently Watched" items={recentCards} />
       )}
 
